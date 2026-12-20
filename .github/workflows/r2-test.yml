@@ -1,0 +1,27 @@
+name: r2 download test
+on:
+  workflow_dispatch:
+    inputs:
+      links:
+        required: true
+jobs:
+  test:
+    name: r2 download test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download with the encoder's aria2c command
+        env:
+          LINKS: ${{ inputs.links }}
+        run: |
+          aria2c --version | head -1
+          for spec in $LINKS; do
+            url="${spec%%|*}"; want="${spec##*|}"; dest="/tmp/dl/$RANDOM"; mkdir -p "$dest"
+            t0=$(date +%s.%N)
+            aria2c -x 16 -s 16 -k 1M --file-allocation=none --console-log-level=warn --summary-interval=30 \
+                   --max-tries=5 --auto-file-renaming=false -d "$dest" "$url"
+            t1=$(date +%s.%N)
+            f=$(ls "$dest" | grep -v '\.aria2$'); size=$(stat -c %s "$dest/$f"); got=$(sha256sum "$dest/$f" | cut -d' ' -f1)
+            secs=$(echo "$t1 - $t0" | bc)
+            echo "file: $f | $((size / 1048576)) MB in ${secs}s ($(echo "scale=1; $size / 1048576 / $secs" | bc) MB/s) | sha256 $([ "$got" = "$want" ] && echo MATCH || echo "MISMATCH $got")"
+          done
+          echo "== expired / wrong link:"; curl -s -o /dev/null -w "%{http_code}\n" -L "https://matrixv-dashboard.ngo-fd7.workers.dev/f/000000000000000000000000/none.mkv"
