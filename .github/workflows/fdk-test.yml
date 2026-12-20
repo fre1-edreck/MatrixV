@@ -70,5 +70,13 @@ jobs:
               { sudo apt-get update -qq >/dev/null 2>&1 && sudo apt-get install -y -qq fdkaac >/dev/null 2>&1; } || true
           fi
 
+      - name: Fraunhofer decoder for the comparison
+        run: |
+          git clone -q --depth 1 --branch v2.0.3 https://github.com/mstorsjo/fdk-aac /tmp/fdk-aac-src
+          cmake -S /tmp/fdk-aac-src -B /tmp/fdk-aac-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=/tmp/fdk-inst >/dev/null
+          cmake --build /tmp/fdk-aac-build -j"$(nproc)" --target install >/dev/null
+          gcc -O2 fdkdec.c -I/tmp/fdk-inst/include -L/tmp/fdk-inst/lib -L/tmp/fdk-inst/lib64 -lfdk-aac -lstdc++ -lm -o fdkdec
+          echo "decoder built"
+
       - name: Test fdkaac (HE-AAC, all 5 formats)
         run: python3 fdk_test.py
